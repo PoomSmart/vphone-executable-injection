@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+SYNC_BIN=""
+for candidate in \
+    /usr/libexec/vphone-executable-injection-sync \
+    /var/jb/usr/libexec/vphone-executable-injection-sync \
+    /rootfs/private/var/containers/Bundle/Application/.jbroot-*/usr/libexec/vphone-executable-injection-sync \
+    /private/var/containers/Bundle/Application/.jbroot-*/usr/libexec/vphone-executable-injection-sync
+do
+    if [ -x "$candidate" ]; then
+        SYNC_BIN="$candidate"
+        break
+    fi
+done
+
+if [ -n "$SYNC_BIN" ]; then
+    "$SYNC_BIN"
+fi
+
+exit 0

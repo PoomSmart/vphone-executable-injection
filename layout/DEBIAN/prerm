@@ -1,0 +1,35 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove|purge)
+        if [ -d /rootfs/usr/lib ]; then
+            SYSROOT="/rootfs"
+        else
+            SYSROOT=""
+        fi
+        MOUNT_BIN="mount"
+        if [ -x "$SYSROOT/sbin/mount" ]; then
+            MOUNT_BIN="$SYSROOT/sbin/mount"
+        fi
+        TARGET="$SYSROOT/usr/lib/SystemHook-vphone.dylib"
+        ORIG="$SYSROOT/usr/lib/SystemHook-vphone-orig.dylib"
+        if [ -f "$ORIG" ]; then
+            REMOUNTED_RW=0
+            if ! touch "$SYSROOT/usr/lib/.vphone-ext-rw-test" 2>/dev/null; then
+                if "$MOUNT_BIN" -u -w / 2>/dev/null; then
+                    REMOUNTED_RW=1
+                fi
+            else
+                rm -f "$SYSROOT/usr/lib/.vphone-ext-rw-test"
+            fi
+            mv -f "$ORIG" "$TARGET"
+            chmod 0755 "$TARGET"
+            if [ "$REMOUNTED_RW" = "1" ]; then
+                "$MOUNT_BIN" -u -r / 2>/dev/null || true
+            fi
+        fi
+        ;;
+esac
+
+exit 0

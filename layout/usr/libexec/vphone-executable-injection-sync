@@ -1,0 +1,70 @@
+#!/bin/sh
+set -e
+
+if [ -d /rootfs/usr/lib ]; then
+    SYSROOT="/rootfs"
+else
+    SYSROOT=""
+fi
+
+MOUNT_BIN="mount"
+if [ -x "$SYSROOT/sbin/mount" ]; then
+    MOUNT_BIN="$SYSROOT/sbin/mount"
+fi
+
+EXT_DYLIB=""
+for candidate in \
+    /usr/lib/vphone-systemhook-ext.dylib \
+    /var/jb/usr/lib/vphone-systemhook-ext.dylib \
+    "$SYSROOT"/private/var/containers/Bundle/Application/.jbroot-*/usr/lib/vphone-systemhook-ext.dylib \
+    "$SYSROOT"/var/containers/Bundle/Application/.jbroot-*/usr/lib/vphone-systemhook-ext.dylib
+do
+    if [ -f "$candidate" ]; then
+        EXT_DYLIB="$candidate"
+        break
+    fi
+done
+
+if [ -z "$EXT_DYLIB" ]; then
+    echo "vphone-executable-injection: extension dylib not found" >&2
+    exit 1
+fi
+
+TARGET="$SYSROOT/usr/lib/SystemHook-vphone.dylib"
+ORIG="$SYSROOT/usr/lib/SystemHook-vphone-orig.dylib"
+
+if [ ! -f "$TARGET" ]; then
+    echo "vphone-executable-injection: $TARGET not found (not a vphone-cli guest?)" >&2
+    exit 1
+fi
+
+if cmp -s "$EXT_DYLIB" "$TARGET"; then
+    exit 0
+fi
+
+REMOUNTED_RW=0
+if ! touch "$SYSROOT/usr/lib/.vphone-ext-rw-test" 2>/dev/null; then
+    if "$MOUNT_BIN" -u -w / 2>&1; then
+        REMOUNTED_RW=1
+    else
+        echo "vphone-executable-injection: $SYSROOT/usr/lib is read-only and $MOUNT_BIN -u -w / failed" >&2
+        exit 1
+    fi
+else
+    rm -f "$SYSROOT/usr/lib/.vphone-ext-rw-test"
+fi
+
+# Back up the stock SystemHook-vphone.dylib if TARGET is not already our wrapper.
+if ! grep -q "SystemHook-vphone-orig.dylib" "$TARGET" 2>/dev/null; then
+    cp -p "$TARGET" "$ORIG.tmp"
+    chmod 0755 "$ORIG.tmp"
+    mv -f "$ORIG.tmp" "$ORIG"
+fi
+
+cp -p "$EXT_DYLIB" "$TARGET.tmp"
+chmod 0755 "$TARGET.tmp"
+mv -f "$TARGET.tmp" "$TARGET"
+
+if [ "$REMOUNTED_RW" = "1" ]; then
+    "$MOUNT_BIN" -u -r / 2>/dev/null || true
+fi

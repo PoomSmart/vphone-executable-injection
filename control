@@ -1,0 +1,9 @@
+Package: com.ps.vphone-executable-injection
+Name: VPhone Executable Injection
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Enables ElleKit tweak injection into system executables (daemons) on vphone-cli VMs by extending SystemHook-vphone.dylib.
+Maintainer: PoomSmart
+Author: PoomSmart
+Section: System
+Tag: role::developer
